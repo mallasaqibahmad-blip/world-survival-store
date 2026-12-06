@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { getSigningSecret, verifyDownloadToken } from "./_lib/crypto.mjs";
+import { ordersStore, safeEqualStr } from "./_lib/orders.mjs";
 
 function resolveBundlePath() {
   const candidates = [
@@ -13,10 +13,16 @@ function resolveBundlePath() {
 
 export default async (req) => {
   const url = new URL(req.url);
+  const orderId = url.searchParams.get("orderId") || "";
   const token = url.searchParams.get("token") || "";
-  const check = verifyDownloadToken(token, getSigningSecret());
-  if (!check.valid) {
-    return new Response(check.reason || "Unauthorized", { status: 403 });
+  if (!orderId || !token) {
+    return new Response("Unauthorized: approval required", { status: 403 });
+  }
+
+  const store = ordersStore();
+  const order = await store.get(orderId, { type: "json" });
+  if (!order || order.status !== "approved" || !safeEqualStr(token, order.downloadToken)) {
+    return new Response("Payment pending owner approval or invalid token", { status: 403 });
   }
 
   const zipPath = resolveBundlePath();

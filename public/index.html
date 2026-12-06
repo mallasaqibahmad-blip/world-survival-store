@@ -92,18 +92,27 @@
         </div>
 
         <div class="unlock-step">
-          <label class="field-label" for="txn-ref" id="txn-label">Step 2: Enter 12-digit UPI UTR / Ref No. to unlock</label>
+          <label class="field-label" for="buyer-email">Step 2: Your Email (for approval receipt)</label>
+          <input id="buyer-email" type="email" placeholder="you@example.com" autocomplete="email" required />
+
+          <label class="field-label" for="txn-ref" id="txn-label">Step 3: Enter 12-digit UPI UTR / Ref No.</label>
           <input id="txn-ref" type="text" placeholder="e.g. 412345678901" autocomplete="off" />
 
           <button type="button" class="buy-btn" id="verify-btn">
-            <span id="verify-btn-text">Verify &amp; Unlock Download</span>
+            <span id="verify-btn-text">Submit Payment for Approval</span>
           </button>
         </div>
 
         <div class="status-box" id="status-box" hidden></div>
 
+        <div class="pending-box" id="pending-box" hidden>
+          <div class="pending-title"><span class="pending-dot"></span> Waiting for Owner Approval</div>
+          <p>Your payment reference (<strong id="pending-ref"></strong>) was sent to Saqib for confirmation. This page checks automatically every 4 seconds and will unlock your download as soon as it is approved.</p>
+          <div class="pending-meta">Order ID: <code id="pending-order-id"></code> · <a id="status-permalink" href="#">Bookmark status link</a></div>
+        </div>
+
         <div class="download-box" id="download-box" hidden>
-          <div class="dl-title">Verified! Download Unlocked</div>
+          <div class="dl-title">Approved! Download Unlocked</div>
           <p>Your <strong>world-survival-shorts-skill.zip</strong> is ready:</p>
           <a id="download-link" class="dl-btn" href="#">Download Skill Bundle (.ZIP)</a>
         </div>
@@ -111,7 +120,7 @@
         <ul class="trust-list">
           <li>✓ Direct to bank via UPI (<code>saqibahmadmalla@nyes</code>) or PayPal QR</li>
           <li>✓ Includes <code>SKILL.md</code>, Shot Blueprint, Shader/Rig Guide &amp; JSON Template</li>
-          <li>✓ Instant <code>.ZIP</code> unlock right after payment reference entry</li>
+          <li>✓ Download unlocks automatically right after owner approves your UTR</li>
         </ul>
       </aside>
     </section>
@@ -191,7 +200,7 @@
           </div>
           <div>
             <h4>How do I get the .ZIP after paying?</h4>
-            <p>Copy your <strong>12-digit UPI UTR / Ref No.</strong> (or <strong>PayPal Transaction ID</strong>) from your payment receipt, paste it into Step 2 above, and tap <strong>Verify &amp; Unlock Download</strong> for your instant link.</p>
+            <p>Enter your email and <strong>12-digit UPI UTR</strong> (or <strong>PayPal Transaction ID</strong>) and click <strong>Submit Payment for Approval</strong>. Once the owner confirms receipt in their bank/PayPal and clicks Approve, your download unlocks automatically.</p>
           </div>
         </div>
       </div>
@@ -207,6 +216,19 @@
       <a href="/contact.html" style="color:var(--muted);text-decoration:none;">Contact Us</a>
     </div>
   </footer>
+
+  <!-- Hidden Netlify Form skeleton for zero-API-key owner email notifications -->
+  <form name="order-approval" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+    <input type="hidden" name="form-name" value="order-approval" />
+    <input type="text" name="bot-field" />
+    <input type="text" name="orderId" />
+    <input type="email" name="buyerEmail" />
+    <input type="text" name="currency" />
+    <input type="text" name="amount" />
+    <input type="text" name="txnRef" />
+    <input type="url" name="approveUrl" />
+    <input type="url" name="rejectUrl" />
+  </form>
 
   <script src="/app.js" type="module"></script>
 </body>

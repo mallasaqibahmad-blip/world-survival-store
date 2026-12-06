@@ -304,7 +304,8 @@ h1 {
   color: var(--muted);
   line-height: 1.4;
 }
-.unlock-step input[type="text"] {
+.unlock-step input[type="text"],
+.unlock-step input[type="email"] {
   width: 100%;
   padding: 12px 14px;
   border-radius: 12px;
@@ -314,10 +315,43 @@ h1 {
   font-size: 0.95rem;
   margin-bottom: 12px;
 }
-.unlock-step input[type="text"]:focus {
+.unlock-step input[type="text"]:focus,
+.unlock-step input[type="email"]:focus {
   outline: 2px solid var(--gold);
   border-color: transparent;
 }
+.pending-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(248, 210, 74, 0.11);
+  border: 1px solid rgba(248, 210, 74, 0.45);
+}
+.pending-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.pending-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: pulse 1.2s infinite;
+}
+.pending-box p {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: #e6ecf8;
+}
+.pending-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.pending-meta a { color: var(--gold); }
 
 .field-label {
   display: block;

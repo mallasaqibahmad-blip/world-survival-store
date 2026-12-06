@@ -1,8 +1,8 @@
-// Local preview & test server (mirrors Netlify Functions /api/* Direct UPI + PayPal QR routes)
+// Local preview & test server (mirrors Netlify Blobs + Netlify Forms owner-approval flow)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 
 const ROOT = process.cwd();
 const PUB = path.join(ROOT, "public");
@@ -33,12 +33,13 @@ const MIME = {
   ".zip": "application/zip",
 };
 
-const signingSecret = () => process.env.DOWNLOAD_SIGNING_SECRET || "wss-direct-qr-download-secret-v1";
-const hmacHex = (sec, msg) => createHmac("sha256", sec).update(msg).digest("hex");
-const safeEq = (a, b) => a && b && a.length === b.length && timingSafeEqual(Buffer.from(a.toLowerCase(), "hex"), Buffer.from(b.toLowerCase(), "hex"));
+const orders = new Map();
+let lastFormSubmission = null;
+
+const safeEq = (a, b) => a && b && a.length === b.length && timingSafeEqual(Buffer.from(String(a)), Buffer.from(String(b)));
 
 function json(res, status, data) {
-  res.writeHead(status, { "Content-Type": "application/json" });
+  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(data));
 }
 
@@ -50,6 +51,14 @@ function readRaw(req) {
   });
 }
 
+function htmlPage(title, message, color = "#22c55e") {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080a10;color:#f3f5f9;font-family:system-ui,sans-serif;padding:24px;}
+  .card{max-width:480px;background:#121622;border:1px solid rgba(255,255,255,0.14);border-top:4px solid ${color};border-radius:18px;padding:28px;text-align:center;}
+  h1{margin:0 0 12px;font-size:1.5rem;color:${color};}p{color:#b6c0d4;line-height:1.55;margin:0;}</style></head>
+  <body><div class="card"><h1>${title}</h1><p>${message}</p></div></body></html>`;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
 
@@ -59,40 +68,86 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { countryCode, ...active, ready: true, options: PRODUCTS });
   }
 
-  if (url.pathname === "/api/verify-utr" && req.method === "POST") {
+  if (url.pathname === "/api/submit-order" && req.method === "POST") {
     let body = {};
     try { body = JSON.parse((await readRaw(req)) || "{}"); } catch { return json(res, 400, { error: "Invalid JSON" }); }
-    const currency = (body.currency || "INR").toUpperCase();
+    const currency = String(body.currency || "INR").toUpperCase();
     if (!(currency in PRODUCTS)) return json(res, 400, { error: "Unsupported currency" });
+    const email = String(body.buyerEmail || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json(res, 400, { error: "Please enter your valid email address." });
     const ref = String(body.txnRef || "").trim();
-    if (currency === "INR" && !/^\d{12}$/.test(ref)) {
-      return json(res, 400, { error: "Please enter a valid 12-digit UPI UTR / Reference Number." });
+    if (currency === "INR" && !/^\d{12}$/.test(ref)) return json(res, 400, { error: "Please enter a valid 12-digit UPI UTR / Reference Number." });
+    if (currency === "USD" && !/^[A-Z0-9-]{10,24}$/i.test(ref)) return json(res, 400, { error: "Please enter your valid PayPal Transaction ID (10–24 characters)." });
+
+    const order = {
+      orderId: `ord_${Date.now()}_${randomBytes(3).toString("hex")}`,
+      status: "pending",
+      currency,
+      amount: PRODUCTS[currency].displayPrice,
+      buyerEmail: email,
+      txnRef: ref.toUpperCase(),
+      approvalToken: randomBytes(16).toString("hex"),
+      downloadToken: randomBytes(16).toString("hex"),
+    };
+    orders.set(order.orderId, order);
+
+    const origin = `http://${req.headers.host}`;
+    const approveUrl = `${origin}/api/approve?orderId=${encodeURIComponent(order.orderId)}&action=approve&token=${encodeURIComponent(order.approvalToken)}`;
+    const rejectUrl = `${origin}/api/approve?orderId=${encodeURIComponent(order.orderId)}&action=reject&token=${encodeURIComponent(order.approvalToken)}`;
+    lastFormSubmission = { orderId: order.orderId, buyerEmail: email, txnRef: order.txnRef, approveUrl, rejectUrl };
+    console.log(`[NEW ORDER] ${order.orderId} | ${order.amount} | ${order.txnRef} | Approve: ${approveUrl}`);
+
+    return json(res, 200, { orderId: order.orderId, status: "pending" });
+  }
+
+  if (url.pathname === "/api/approve" && req.method === "GET") {
+    const orderId = url.searchParams.get("orderId") || "";
+    const action = url.searchParams.get("action") || "";
+    const token = url.searchParams.get("token") || "";
+    const order = orders.get(orderId);
+    if (!order || !safeEq(token, order.approvalToken) || (action !== "approve" && action !== "reject")) {
+      res.writeHead(403, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(htmlPage("Unauthorized", "Invalid approval link.", "#e63946"));
+      return;
     }
-    if (currency === "USD" && !/^[A-Z0-9-]{10,24}$/i.test(ref)) {
-      return json(res, 400, { error: "Please enter your valid PayPal Transaction ID (10–24 characters)." });
+    order.status = action === "approve" ? "approved" : "rejected";
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(
+      order.status === "approved"
+        ? htmlPage("Order Approved!", `Payment ${order.txnRef} approved for ${order.buyerEmail}.`)
+        : htmlPage("Order Rejected", `Payment ${order.txnRef} rejected.`, "#e63946")
+    );
+    return;
+  }
+
+  if (url.pathname === "/api/order-status" && req.method === "GET") {
+    const orderId = url.searchParams.get("orderId") || "";
+    const order = orders.get(orderId);
+    if (!order) return json(res, 404, { error: "Order not found" });
+    const out = { orderId: order.orderId, status: order.status, amount: order.amount, txnRef: order.txnRef };
+    if (order.status === "approved") {
+      out.downloadUrl = `/api/download?orderId=${encodeURIComponent(order.orderId)}&token=${encodeURIComponent(order.downloadToken)}`;
     }
-    const exp = Math.floor(Date.now() / 1000) + 1800;
-    const payload = `${currency}.${ref.toUpperCase()}.${exp}`;
-    const token = Buffer.from(`${payload}.${hmacHex(signingSecret(), payload)}`).toString("base64url");
-    return json(res, 200, { verified: true, txnRef: ref.toUpperCase(), downloadUrl: `/api/download?token=${encodeURIComponent(token)}` });
+    return json(res, 200, out);
   }
 
   if (url.pathname === "/api/download" && req.method === "GET") {
+    const orderId = url.searchParams.get("orderId") || "";
     const token = url.searchParams.get("token") || "";
-    try {
-      const [c, r, expStr, sig] = Buffer.from(token, "base64url").toString("utf8").split(".");
-      if (Math.floor(Date.now() / 1000) > Number(expStr) || !safeEq(sig, hmacHex(signingSecret(), `${c}.${r}.${expStr}`))) {
-        res.writeHead(403); res.end("Forbidden"); return;
-      }
-      res.writeHead(200, {
-        "Content-Type": "application/zip",
-        "Content-Disposition": 'attachment; filename="world-survival-shorts-skill.zip"',
-      });
-      fs.createReadStream(ZIP_PATH).pipe(res);
-    } catch {
-      res.writeHead(403); res.end("Invalid token");
+    const order = orders.get(orderId);
+    if (!order || order.status !== "approved" || !safeEq(token, order.downloadToken)) {
+      res.writeHead(403); res.end("Payment pending owner approval"); return;
     }
+    res.writeHead(200, {
+      "Content-Type": "application/zip",
+      "Content-Disposition": 'attachment; filename="world-survival-shorts-skill.zip"',
+    });
+    fs.createReadStream(ZIP_PATH).pipe(res);
     return;
+  }
+
+  if (process.env.TEST_MODE === "1" && url.pathname === "/_test_last_form") {
+    return json(res, 200, lastFormSubmission || {});
   }
 
   const rel = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);

@@ -1,4 +1,4 @@
-import { PRODUCTS } from "./_lib/crypto.mjs";
+import { PRODUCTS } from "./_lib/orders.mjs";
 
 export default async (req, context) => {
   const url = new URL(req.url);

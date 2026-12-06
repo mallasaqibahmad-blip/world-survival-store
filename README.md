@@ -1,18 +1,21 @@
 # World Survival Shorts Storefront (`$1 USD` / `₹100 INR`)
 
-Zero-API-key digital storefront built for **Netlify + Netlify Functions**, accepting **₹100 INR via UPI QR (`saqibahmadmalla@nyes`)** in India and **$1 USD via PayPal QR** internationally, with instant Option A UTR/Transaction ID unlock and protected `.ZIP` download.
+Zero-API-key digital storefront built for **Netlify + Netlify Functions + Netlify Blobs + Netlify Forms**, accepting **₹100 INR via UPI QR (`saqibahmadmalla@nyes`)** in India and **$1 USD via PayPal QR** internationally — with **Owner Email Approval** before the `.ZIP` unlocks.
 
-## Zero-Config Netlify Deploy
-1. Import `mallasaqibahmad-blip/world-survival-store` into **Netlify** (`Add new site → Import an existing project → GitHub`).
-2. **No API keys or environment variables are required!** Everything works immediately upon deploy:
-   - India visitors automatically see the `₹100` UPI QR (`saqibahmadmalla@nyes`) + `Open UPI App` deep link.
-   - International visitors automatically see your `$1 USD` PayPal QR (`Saqib Jan`).
-   - Buyers enter their 12-digit UPI UTR or PayPal Transaction ID to unlock `world-survival-shorts-skill.zip`.
-*(Optional: set `DOWNLOAD_SIGNING_SECRET` in Netlify Environment Variables if you want to customize the download token HMAC secret.)*
+## How the Approval Flow Works
+1. Buyer pays via UPI (`₹100`) or PayPal (`$1`) and submits their **Email + UTR / Transaction ID**.
+2. Order is saved as `pending` in **Netlify Blobs** (download returns `403` until approved!).
+3. You receive an **email notification** containing the buyer's email, amount, UTR/Transaction ID, and 1-click **Approve** / **Reject** links.
+4. Once you check your bank/PayPal notification and tap **Approve**, the buyer's page automatically unlocks the `.ZIP` download.
+
+## 1-Minute Netlify Setup (Zero API Keys)
+1. Deploy `mallasaqibahmad-blip/world-survival-store` on **Netlify**.
+2. In your Netlify site dashboard, go to **Forms → Enable form detection**, then **redeploy once** so Netlify detects the `order-approval` form.
+3. Under **Forms → Form notifications → Add notification → Email notification**, enter **your email address** for the `order-approval` form.
 
 ## Local Testing
 ```bash
 pnpm test
 pnpm dev
 ```
-Then open `http://127.0.0.1:4173/`.
+Open `http://127.0.0.1:4173/`. Local approval links also print directly to the terminal.
