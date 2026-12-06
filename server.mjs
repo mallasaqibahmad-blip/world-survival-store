@@ -1,8 +1,8 @@
-// Local preview & test server (mirrors Netlify Functions /api/* PayU routes locally)
+// Local preview & test server (mirrors Netlify Functions /api/* Direct UPI + PayPal QR routes)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const ROOT = process.cwd();
 const PUB = path.join(ROOT, "public");
@@ -10,8 +10,16 @@ const ZIP_PATH = path.join(ROOT, "private/world-survival-shorts.zip");
 const PORT = +(process.env.PORT || 4173);
 
 const PRODUCTS = {
-  INR: { currency: "INR", amount: "100.00", displayPrice: "₹100", label: "India (UPI / GPay / PhonePe / Cards)" },
-  USD: { currency: "USD", amount: "1.00", displayPrice: "$1", label: "International Cards (via PayU Global)" },
+  INR: {
+    currency: "INR", amount: "100.00", displayPrice: "₹100",
+    label: "Scan with GPay / PhonePe / Paytm / BHIM",
+    upiId: "saqibahmadmalla@nyes", qrImage: "/assets/upi-qr.png",
+  },
+  USD: {
+    currency: "USD", amount: "1.00", displayPrice: "$1",
+    label: "Scan with PayPal app to send $1 USD",
+    qrImage: "/assets/paypal-qr.jpg",
+  },
 };
 
 const MIME = {
@@ -21,10 +29,11 @@ const MIME = {
   ".json": "application/json",
   ".mp4": "video/mp4",
   ".jpg": "image/jpeg",
+  ".png": "image/png",
   ".zip": "application/zip",
 };
 
-const sha512Hex = (s) => createHash("sha512").update(s).digest("hex");
+const signingSecret = () => process.env.DOWNLOAD_SIGNING_SECRET || "wss-direct-qr-download-secret-v1";
 const hmacHex = (sec, msg) => createHmac("sha256", sec).update(msg).digest("hex");
 const safeEq = (a, b) => a && b && a.length === b.length && timingSafeEqual(Buffer.from(a.toLowerCase(), "hex"), Buffer.from(b.toLowerCase(), "hex"));
 
@@ -47,73 +56,32 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/api/pricing" && req.method === "GET") {
     const countryCode = (url.searchParams.get("country") || "IN").toUpperCase();
     const active = countryCode === "IN" ? PRODUCTS.INR : PRODUCTS.USD;
-    return json(res, 200, {
-      countryCode,
-      ...active,
-      payuReady: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT),
-      options: PRODUCTS,
-    });
+    return json(res, 200, { countryCode, ...active, ready: true, options: PRODUCTS });
   }
 
-  if (url.pathname === "/api/create-order" && req.method === "POST") {
+  if (url.pathname === "/api/verify-utr" && req.method === "POST") {
     let body = {};
     try { body = JSON.parse((await readRaw(req)) || "{}"); } catch { return json(res, 400, { error: "Invalid JSON" }); }
-    const currency = (body.currency || "USD").toUpperCase();
-    const product = PRODUCTS[currency];
-    if (!product) return json(res, 400, { error: "Unsupported currency" });
-    const key = process.env.PAYU_MERCHANT_KEY || "";
-    const salt = process.env.PAYU_MERCHANT_SALT || "";
-    if (!key || !salt) {
-      return json(res, 503, { error: "Set PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT to accept live PayU payments." });
+    const currency = (body.currency || "INR").toUpperCase();
+    if (!(currency in PRODUCTS)) return json(res, 400, { error: "Unsupported currency" });
+    const ref = String(body.txnRef || "").trim();
+    if (currency === "INR" && !/^\d{12}$/.test(ref)) {
+      return json(res, 400, { error: "Please enter a valid 12-digit UPI UTR / Reference Number." });
     }
-    const txnid = `wss_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const productinfo = "World Survival Shorts Skill";
-    const firstname = (body.firstname || "Creator").replace(/[|<>\r\n]/g, "").slice(0, 40) || "Creator";
-    const email = (body.email || "buyer@worldsurvivalshorts.com").replace(/[|<>\r\n]/g, "").slice(0, 80);
-    const phone = (body.phone || "9999999999").replace(/[^0-9+]/g, "").slice(0, 15) || "9999999999";
-    const udf1 = product.currency;
-    const hash = sha512Hex(`${key}|${txnid}|${product.amount}|${productinfo}|${firstname}|${email}|${udf1}||||||||||${salt}`);
-    const actionUrl = (process.env.PAYU_ENV || "").toLowerCase() === "test" ? "https://test.payu.in/_payment" : "https://secure.payu.in/_payment";
-    const cb = `http://${req.headers.host}/api/payu-callback`;
-    return json(res, 200, {
-      actionUrl,
-      displayPrice: product.displayPrice,
-      params: { key, txnid, amount: product.amount, currency: product.currency, productinfo, firstname, email, phone, surl: cb, furl: cb, udf1, hash },
-    });
-  }
-
-  if (url.pathname === "/api/payu-callback" && req.method === "POST") {
-    const salt = process.env.PAYU_MERCHANT_SALT || "";
-    const origin = `http://${req.headers.host}`;
-    if (!salt) { res.writeHead(302, { Location: `${origin}/?payment=failed` }); res.end(); return; }
-    const form = new URLSearchParams(await readRaw(req));
-    const status = form.get("status") || "";
-    const txnid = form.get("txnid") || "";
-    const mihpayid = form.get("mihpayid") || txnid;
-    const addChg = form.get("additionalCharges") || "";
-    const core = `${salt}|${status}||||||${form.get("udf5") || ""}|${form.get("udf4") || ""}|${form.get("udf3") || ""}|${form.get("udf2") || ""}|${form.get("udf1") || ""}|${form.get("email") || ""}|${form.get("firstname") || ""}|${form.get("productinfo") || ""}|${form.get("amount") || ""}|${txnid}|${form.get("key") || ""}`;
-    const expected = sha512Hex(addChg ? `${addChg}|${core}` : core);
-    if (status.toLowerCase() !== "success" || !safeEq(form.get("hash") || "", expected)) {
-      res.writeHead(302, { Location: `${origin}/?payment=failed&reason=${encodeURIComponent(form.get("error_Message") || "Verification failed")}` });
-      res.end();
-      return;
+    if (currency === "USD" && !/^[A-Z0-9-]{10,24}$/i.test(ref)) {
+      return json(res, 400, { error: "Please enter your valid PayPal Transaction ID (10–24 characters)." });
     }
-    const sec = process.env.DOWNLOAD_SIGNING_SECRET || salt;
     const exp = Math.floor(Date.now() / 1000) + 1800;
-    const payload = `${txnid}.${mihpayid}.${exp}`;
-    const token = Buffer.from(`${payload}.${hmacHex(sec, payload)}`).toString("base64url");
-    res.writeHead(302, { Location: `${origin}/?payment=success&token=${encodeURIComponent(token)}#checkout-card` });
-    res.end();
-    return;
+    const payload = `${currency}.${ref.toUpperCase()}.${exp}`;
+    const token = Buffer.from(`${payload}.${hmacHex(signingSecret(), payload)}`).toString("base64url");
+    return json(res, 200, { verified: true, txnRef: ref.toUpperCase(), downloadUrl: `/api/download?token=${encodeURIComponent(token)}` });
   }
 
   if (url.pathname === "/api/download" && req.method === "GET") {
     const token = url.searchParams.get("token") || "";
-    const sec = process.env.DOWNLOAD_SIGNING_SECRET || process.env.PAYU_MERCHANT_SALT || "";
-    if (!sec) { res.writeHead(503); res.end("Not configured"); return; }
     try {
-      const [o, p, expStr, sig] = Buffer.from(token, "base64url").toString("utf8").split(".");
-      if (Math.floor(Date.now() / 1000) > Number(expStr) || !safeEq(sig, hmacHex(sec, `${o}.${p}.${expStr}`))) {
+      const [c, r, expStr, sig] = Buffer.from(token, "base64url").toString("utf8").split(".");
+      if (Math.floor(Date.now() / 1000) > Number(expStr) || !safeEq(sig, hmacHex(signingSecret(), `${c}.${r}.${expStr}`))) {
         res.writeHead(403); res.end("Forbidden"); return;
       }
       res.writeHead(200, {

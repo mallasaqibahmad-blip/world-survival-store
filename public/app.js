@@ -1,21 +1,42 @@
 const state = {
-  currency: 'USD',
+  currency: 'INR',
   options: {
-    INR: { currency: 'INR', amount: '100.00', displayPrice: '₹100', label: 'India (UPI / GPay / PhonePe / Cards)' },
-    USD: { currency: 'USD', amount: '1.00', displayPrice: '$1', label: 'International Cards (via PayU Global)' },
+    INR: {
+      currency: 'INR',
+      displayPrice: '₹100',
+      label: 'Scan with GPay / PhonePe / Paytm / BHIM',
+      qrImage: '/assets/upi-qr.png',
+      upiId: 'saqibahmadmalla@nyes',
+      upiDeepLink: 'upi://pay?pa=saqibahmadmalla@nyes&pn=Saqib%20Jan&am=100&cu=INR&tn=WorldSurvivalShorts',
+    },
+    USD: {
+      currency: 'USD',
+      displayPrice: '$1',
+      label: 'Scan with PayPal app to send $1 USD',
+      qrImage: '/assets/paypal-qr.jpg',
+    },
   },
-  payuReady: false,
 };
 
 const el = (id) => document.getElementById(id);
 
-function renderPricing() {
+function renderCurrencyUI() {
   const active = state.options[state.currency];
+  const isInr = state.currency === 'INR';
+
   el('price-main').textContent = active.displayPrice;
   el('price-sub').textContent = active.label;
-  el('buy-btn-text').textContent = `Pay via PayU — ${active.displayPrice}`;
-  el('btn-inr').classList.toggle('active', state.currency === 'INR');
-  el('btn-usd').classList.toggle('active', state.currency === 'USD');
+  el('qr-img').src = active.qrImage;
+  el('btn-inr').classList.toggle('active', isInr);
+  el('btn-usd').classList.toggle('active', !isInr);
+
+  el('upi-actions').hidden = !isInr;
+  el('paypal-note').hidden = isInr;
+
+  el('txn-label').textContent = isInr
+    ? 'Step 2: Enter 12-digit UPI UTR / Ref No. to unlock'
+    : 'Step 2: Enter PayPal Transaction ID to unlock';
+  el('txn-ref').placeholder = isInr ? 'e.g. 412345678901' : 'e.g. 9AB12345CD678901E';
 }
 
 function showStatus(msg) {
@@ -28,75 +49,57 @@ function hideStatus() {
   el('status-box').hidden = true;
 }
 
-function checkCallbackState() {
-  const q = new URLSearchParams(window.location.search);
-  const payment = q.get('payment');
-  if (payment === 'success' && q.get('token')) {
-    el('download-link').href = `/api/download?token=${encodeURIComponent(q.get('token'))}`;
-    el('download-box').hidden = false;
-    el('buy-btn-text').textContent = 'Unlocked!';
-  } else if (payment === 'failed') {
-    showStatus(q.get('reason') || 'Payment cancelled or failed. Please try again.');
-  }
-}
-
 async function detectGeoPricing() {
   try {
     const res = await fetch('/api/pricing');
-    if (!res.ok) throw new Error('pricing check unavailable');
+    if (!res.ok) throw new Error('pricing unavailable');
     const data = await res.json();
-    state.currency = data.currency === 'INR' ? 'INR' : 'USD';
-    state.payuReady = Boolean(data.payuReady);
+    state.currency = data.currency === 'USD' ? 'USD' : 'INR';
     if (data.options) state.options = data.options;
     el('geo-status').textContent = `Region: ${data.countryCode}`;
   } catch {
-    el('geo-status').textContent = 'Global Pricing';
+    el('geo-status').textContent = 'Direct QR Checkout';
   }
-  renderPricing();
+  renderCurrencyUI();
 }
 
-async function handleCheckout() {
+async function handleVerify() {
   hideStatus();
-  const btn = el('buy-btn');
+  const btn = el('verify-btn');
+  const txnRef = el('txn-ref').value.trim();
   btn.disabled = true;
-  const origText = el('buy-btn-text').textContent;
-  el('buy-btn-text').textContent = 'Redirecting to PayU…';
+  el('verify-btn-text').textContent = 'Verifying…';
 
   try {
-    const firstname = el('buyer-name')?.value.trim() || 'Creator';
-    const email = el('buyer-email').value.trim();
-    const orderRes = await fetch('/api/create-order', {
+    const res = await fetch('/api/verify-utr', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currency: state.currency, firstname, email }),
+      body: JSON.stringify({ currency: state.currency, txnRef }),
     });
-    const order = await orderRes.json();
-    if (!orderRes.ok) {
-      throw new Error(order.error || 'Could not initialize PayU checkout');
+    const data = await res.json();
+    if (!res.ok || !data.verified) {
+      throw new Error(data.error || 'Could not verify transaction reference');
     }
-
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = order.actionUrl;
-    Object.entries(order.params).forEach(([k, v]) => {
-      const inp = document.createElement('input');
-      inp.type = 'hidden';
-      inp.name = k;
-      inp.value = String(v);
-      form.appendChild(inp);
-    });
-    document.body.appendChild(form);
-    form.submit();
+    el('download-link').href = data.downloadUrl;
+    el('download-box').hidden = false;
+    el('verify-btn-text').textContent = 'Unlocked!';
   } catch (err) {
-    showStatus(err.message || 'Unable to start PayU checkout.');
+    showStatus(err.message);
     btn.disabled = false;
-    el('buy-btn-text').textContent = origText;
+    el('verify-btn-text').textContent = 'Verify & Unlock Download';
   }
 }
 
-el('btn-inr').addEventListener('click', () => { state.currency = 'INR'; renderPricing(); });
-el('btn-usd').addEventListener('click', () => { state.currency = 'USD'; renderPricing(); });
-el('buy-btn').addEventListener('click', handleCheckout);
+el('btn-inr').addEventListener('click', () => { state.currency = 'INR'; hideStatus(); renderCurrencyUI(); });
+el('btn-usd').addEventListener('click', () => { state.currency = 'USD'; hideStatus(); renderCurrencyUI(); });
+el('verify-btn').addEventListener('click', handleVerify);
+el('copy-upi-btn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText('saqibahmadmalla@nyes');
+    el('copy-upi-btn').textContent = 'Copied: saqibahmadmalla@nyes';
+    setTimeout(() => { el('copy-upi-btn').textContent = 'Copy UPI: saqibahmadmalla@nyes'; }, 2200);
+  } catch {}
+});
 
-checkCallbackState();
+renderCurrencyUI();
 detectGeoPricing();

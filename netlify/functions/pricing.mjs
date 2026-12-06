@@ -1,4 +1,4 @@
-import { PRODUCTS, getEnv } from "./_lib/crypto.mjs";
+import { PRODUCTS } from "./_lib/crypto.mjs";
 
 export default async (req, context) => {
   const url = new URL(req.url);
@@ -6,7 +6,6 @@ export default async (req, context) => {
   const countryCode = override || context?.geo?.country?.code || "US";
   const isIndia = countryCode === "IN";
   const active = isIndia ? PRODUCTS.INR : PRODUCTS.USD;
-  const payuReady = Boolean(getEnv("PAYU_MERCHANT_KEY") && getEnv("PAYU_MERCHANT_SALT"));
 
   return Response.json({
     countryCode,
@@ -14,7 +13,7 @@ export default async (req, context) => {
     amount: active.amount,
     displayPrice: active.displayPrice,
     label: active.label,
-    payuReady,
+    ready: true,
     options: PRODUCTS,
   });
 };

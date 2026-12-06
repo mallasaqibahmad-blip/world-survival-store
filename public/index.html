@@ -57,51 +57,61 @@
 
       <aside class="checkout-card" id="checkout-card">
         <div class="card-head">
-          <span class="pill-red">INSTANT DOWNLOAD</span>
+          <span class="pill-red">DIRECT PAY · NO FEES</span>
           <span class="geo-status" id="geo-status">Detecting region…</span>
         </div>
 
-        <div class="currency-toggle" role="group" aria-label="Select currency">
-          <button type="button" class="curr-btn" data-currency="INR" id="btn-inr">
-            <span>India (IN)</span>
+        <div class="currency-toggle" role="group" aria-label="Select payment region">
+          <button type="button" class="curr-btn active" data-currency="INR" id="btn-inr">
+            <span>India (UPI)</span>
             <strong>₹100 INR</strong>
           </button>
-          <button type="button" class="curr-btn active" data-currency="USD" id="btn-usd">
-            <span>Global (INTL)</span>
+          <button type="button" class="curr-btn" data-currency="USD" id="btn-usd">
+            <span>Global (PayPal)</span>
             <strong>$1 USD</strong>
           </button>
         </div>
 
-        <div class="price-display">
-          <span class="price-main" id="price-main">$1</span>
-          <div class="price-meta">
-            <span class="price-sub" id="price-sub">International Cards (Visa / Mastercard / Amex)</span>
-            <span class="price-note">One-time payment · Instant ZIP download</span>
+        <div class="qr-panel">
+          <div class="qr-wrap">
+            <img id="qr-img" src="/assets/upi-qr.png" alt="Payment QR Code" width="210" height="210" />
+          </div>
+          <div class="qr-details">
+            <div class="price-inline">
+              <span class="price-main" id="price-main">₹100</span>
+              <span class="price-sub" id="price-sub">Scan with GPay / PhonePe / Paytm / BHIM</span>
+            </div>
+            <div id="upi-actions" class="upi-actions">
+              <a id="upi-deeplink" class="upi-app-btn" href="upi://pay?pa=saqibahmadmalla@nyes&pn=Saqib%20Jan&am=100&cu=INR&tn=WorldSurvivalShorts">Open UPI App (₹100)</a>
+              <button type="button" id="copy-upi-btn" class="copy-btn">Copy UPI: saqibahmadmalla@nyes</button>
+            </div>
+            <div id="paypal-note" class="paypal-note" hidden>
+              Scan this PayPal QR code with your PayPal app to send <strong>$1.00 USD</strong> to <strong>Saqib Jan</strong>.
+            </div>
           </div>
         </div>
 
-        <label class="field-label" for="buyer-name">Your name (optional)</label>
-        <input id="buyer-name" type="text" placeholder="Creator" autocomplete="name" style="width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(8,10,16,0.75);color:var(--text);font-size:0.95rem;margin-bottom:12px;" />
+        <div class="unlock-step">
+          <label class="field-label" for="txn-ref" id="txn-label">Step 2: Enter 12-digit UPI UTR / Ref No. to unlock</label>
+          <input id="txn-ref" type="text" placeholder="e.g. 412345678901" autocomplete="off" />
 
-        <label class="field-label" for="buyer-email">Email for receipt (optional)</label>
-        <input id="buyer-email" type="email" placeholder="you@example.com" autocomplete="email" />
-
-        <button type="button" class="buy-btn" id="buy-btn">
-          <span id="buy-btn-text">Pay via PayU — $1</span>
-        </button>
+          <button type="button" class="buy-btn" id="verify-btn">
+            <span id="verify-btn-text">Verify &amp; Unlock Download</span>
+          </button>
+        </div>
 
         <div class="status-box" id="status-box" hidden></div>
 
         <div class="download-box" id="download-box" hidden>
-          <div class="dl-title">Payment Verified!</div>
+          <div class="dl-title">Verified! Download Unlocked</div>
           <p>Your <strong>world-survival-shorts-skill.zip</strong> is ready:</p>
           <a id="download-link" class="dl-btn" href="#">Download Skill Bundle (.ZIP)</a>
         </div>
 
         <ul class="trust-list">
-          <li>✓ Settles directly to bank via PayU (UPI in India, Cards worldwide)</li>
+          <li>✓ Direct to bank via UPI (<code>saqibahmadmalla@nyes</code>) or PayPal QR</li>
           <li>✓ Includes <code>SKILL.md</code>, Shot Blueprint, Shader/Rig Guide &amp; JSON Template</li>
-          <li>✓ Compatible with AI coding agents, Three.js, Canvas2D &amp; Kokoro/Whisper</li>
+          <li>✓ Instant <code>.ZIP</code> unlock right after payment reference entry</li>
         </ul>
       </aside>
     </section>
@@ -177,11 +187,11 @@
         <div class="faq-grid">
           <div>
             <h4>How do Indian &amp; international buyers pay?</h4>
-            <p>Visitors from India automatically see <strong>₹100 INR</strong> (UPI, GPay, PhonePe, Paytm, RuPay, Cards). Visitors from other countries see <strong>$1 USD</strong> (International Cards via PayU Global).</p>
+            <p>Buyers in India scan the <strong>UPI QR</strong> (or tap <strong>Open UPI App</strong>) to send <strong>₹100 INR</strong> directly to <code>saqibahmadmalla@nyes</code>. International buyers scan the <strong>PayPal QR</strong> to send <strong>$1 USD</strong>.</p>
           </div>
           <div>
-            <h4>How does the money reach my bank account?</h4>
-            <p>Payments settle directly into your connected Indian bank account via your PayU merchant settlement cycle once your PayU account &amp; International Payments are enabled.</p>
+            <h4>How do I get the .ZIP after paying?</h4>
+            <p>Copy your <strong>12-digit UPI UTR / Ref No.</strong> (or <strong>PayPal Transaction ID</strong>) from your payment receipt, paste it into Step 2 above, and tap <strong>Verify &amp; Unlock Download</strong> for your instant link.</p>
           </div>
         </div>
       </div>

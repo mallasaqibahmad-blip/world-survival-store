@@ -1,22 +1,16 @@
 # World Survival Shorts Storefront (`$1 USD` / `₹100 INR`)
 
-A complete digital storefront built for **Netlify + Netlify Functions + PayU**, selling the `world-survival-shorts` skill bundle (`private/world-survival-shorts.zip`) with automatic geo-pricing (`₹100` in India via UPI/Cards, `$1 USD` internationally via PayU International Cards) and both live Giant Attack demo videos (`giant-attack-day1.mp4` and `giant-attack-part2.mp4`).
+Zero-API-key digital storefront built for **Netlify + Netlify Functions**, accepting **₹100 INR via UPI QR (`saqibahmadmalla@nyes`)** in India and **$1 USD via PayPal QR** internationally, with instant Option A UTR/Transaction ID unlock and protected `.ZIP` download.
 
-## 1. PayU Merchant Account Setup (Direct to Your Indian Bank Account)
-1. Log into your **PayU India** merchant dashboard and complete KYC with your Indian bank account details.
-2. To accept **$1 USD from other countries**, request/enable **International Payments (Multi-Currency / USD)** in your PayU Dashboard (`Settings` / PayU Support).
-3. Copy your **Merchant Key** and **Merchant Salt** from **Developer / Key & Salt**.
+## Zero-Config Netlify Deploy
+1. Import `mallasaqibahmad-blip/world-survival-store` into **Netlify** (`Add new site → Import an existing project → GitHub`).
+2. **No API keys or environment variables are required!** Everything works immediately upon deploy:
+   - India visitors automatically see the `₹100` UPI QR (`saqibahmadmalla@nyes`) + `Open UPI App` deep link.
+   - International visitors automatically see your `$1 USD` PayPal QR (`Saqib Jan`).
+   - Buyers enter their 12-digit UPI UTR or PayPal Transaction ID to unlock `world-survival-shorts-skill.zip`.
+*(Optional: set `DOWNLOAD_SIGNING_SECRET` in Netlify Environment Variables if you want to customize the download token HMAC secret.)*
 
-## 2. Deploy to Netlify
-1. Push this `world-survival-store` folder to GitHub (or deploy with Netlify CLI).
-2. In **Netlify → Site configuration → Environment variables**, add (scope: **Functions**):
-   - `PAYU_MERCHANT_KEY` = your PayU Merchant Key
-   - `PAYU_MERCHANT_SALT` = your PayU Merchant Salt
-   - `PAYU_ENV` = `live` (or `test` when testing with PayU Sandbox credentials)
-   - `DOWNLOAD_SIGNING_SECRET` = any random 32+ character string
-3. Trigger a deploy.
-
-## 3. Local Testing
+## Local Testing
 ```bash
 pnpm test
 pnpm dev

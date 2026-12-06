@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Digital storefront selling the World Survival Shorts AI video skill ($1 USD / ₹100 INR) via PayU + Netlify Functions",
+  "description": "Zero-API-key digital storefront selling the World Survival Shorts skill via UPI QR (₹100 INR) and PayPal QR ($1 USD)",
   "scripts": {
     "dev": "node server.mjs",
     "test": "node tests/store.test.mjs"

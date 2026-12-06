@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { getEnv, verifyDownloadToken } from "./_lib/crypto.mjs";
+import { getSigningSecret, verifyDownloadToken } from "./_lib/crypto.mjs";
 
 function resolveBundlePath() {
   const candidates = [
@@ -14,13 +14,7 @@ function resolveBundlePath() {
 export default async (req) => {
   const url = new URL(req.url);
   const token = url.searchParams.get("token") || "";
-  const signingSecret = getEnv("DOWNLOAD_SIGNING_SECRET") || getEnv("PAYU_MERCHANT_SALT");
-
-  if (!signingSecret) {
-    return new Response("Download service not configured", { status: 503 });
-  }
-
-  const check = verifyDownloadToken(token, signingSecret);
+  const check = verifyDownloadToken(token, getSigningSecret());
   if (!check.valid) {
     return new Response(check.reason || "Unauthorized", { status: 403 });
   }
