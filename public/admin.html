@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Admin Portal — World Survival Shorts</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .admin-wrap { width: min(920px, 92vw); margin: 40px auto 64px; }
+    .login-card { max-width: 440px; margin: 48px auto; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--gold); border-radius: 20px; padding: 28px; }
+    .login-card h1 { font-size: 2.1rem; margin: 10px 0 8px; }
+    .login-card input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(8,10,16,0.75); color: var(--text); font-size: 0.95rem; margin-bottom: 14px; }
+    .dash-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 22px; }
+    .dash-actions { display: flex; gap: 10px; align-items: center; }
+    .btn-sm { padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+    .btn-sm:hover { border-color: var(--gold); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .tab-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 700; font-size: 0.84rem; cursor: pointer; }
+    .tab-btn.active { background: rgba(248, 210, 74, 0.14); border-color: var(--gold); color: var(--gold); }
+    .orders-list { display: grid; gap: 12px; }
+    .order-row { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .order-main { display: grid; gap: 4px; }
+    .order-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .st-pill { font-size: 0.74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; }
+    .st-pending { background: rgba(248, 210, 74, 0.18); color: var(--gold); }
+    .st-approved { background: rgba(34, 197, 94, 0.18); color: #7bf0a5; }
+    .st-rejected { background: rgba(230, 57, 70, 0.18); color: #ff9ba3; }
+    .order-ref { font-family: ui-monospace, Menlo, monospace; font-size: 1.02rem; font-weight: 700; color: #fff; }
+    .order-sub { font-size: 0.84rem; color: var(--muted); }
+    .order-btns { display: flex; gap: 8px; }
+    .btn-approve { padding: 10px 16px; border: 0; border-radius: 10px; background: #22c55e; color: #051b0d; font-weight: 800; cursor: pointer; }
+    .btn-reject { padding: 10px 16px; border: 1px solid rgba(230,57,70,0.5); border-radius: 10px; background: rgba(230,57,70,0.14); color: #ffb4ba; font-weight: 700; cursor: pointer; }
+    .empty-state { padding: 36px; text-align: center; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="rec-dot"></span>
+        <span class="brand-name">WORLD SURVIVAL SHORTS</span>
+        <span class="badge-pill">ADMIN PORTAL</span>
+      </div>
+      <nav class="nav-links">
+        <a href="/">← Back to Store</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="admin-wrap">
+    <section id="login-view" class="login-card" hidden>
+      <span class="pill-red">OWNER ACCESS</span>
+      <h1>ADMIN LOGIN</h1>
+      <p style="color:var(--muted);font-size:0.9rem;margin:0 0 18px;">Sign in to verify UPI / PayPal payments and unlock buyer downloads.</p>
+
+      <label class="field-label" for="admin-email">Admin Email</label>
+      <input id="admin-email" type="email" value="mallasaqibahmad@gmail.com" autocomplete="email" />
+
+      <label class="field-label" for="admin-pw">Password</label>
+      <input id="admin-pw" type="password" placeholder="Enter admin password" autocomplete="current-password" />
+
+      <button type="button" class="buy-btn" id="login-btn">Sign In</button>
+      <div class="status-box" id="login-err" hidden></div>
+    </section>
+
+    <section id="dash-view" hidden>
+      <div class="dash-head">
+        <div>
+          <span class="pill-red">PAYMENT APPROVALS</span>
+          <h1 style="font-size:2.4rem;margin:8px 0 2px;">PENDING &amp; PAST ORDERS</h1>
+          <div id="admin-who" style="color:var(--muted);font-size:0.86rem;"></div>
+        </div>
+        <div class="dash-actions">
+          <button type="button" class="btn-sm" id="refresh-btn">Refresh</button>
+          <button type="button" class="btn-sm" id="logout-btn">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-filter="pending">Pending</button>
+        <button type="button" class="tab-btn" data-filter="approved">Approved</button>
+        <button type="button" class="tab-btn" data-filter="rejected">Rejected</button>
+        <button type="button" class="tab-btn" data-filter="all">All</button>
+      </div>
+
+      <div id="orders-list" class="orders-list"></div>
+    </section>
+  </main>
+
+  <script src="/admin.js" type="module"></script>
+</body>
+</html>

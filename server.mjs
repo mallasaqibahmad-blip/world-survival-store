@@ -1,8 +1,8 @@
-// Local preview & test server (mirrors Netlify Blobs + Netlify Forms owner-approval flow)
+// Local preview & test server (mirrors Netlify Blobs + Admin Login + Owner Approval)
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const ROOT = process.cwd();
 const PUB = path.join(ROOT, "public");
@@ -22,6 +22,11 @@ const PRODUCTS = {
   },
 };
 
+const ADMIN_EMAIL = "mallasaqibahmad@gmail.com";
+const ADMIN_SALT = "409aa4cca237391687aaf6c9eb3b92d2";
+const ADMIN_PW_HASH = "c501cb9e4ede2c96408d46ea7324ca7ed29cb05af3b5c08c30c0df2748ab091a";
+const SESSION_SECRET = randomBytes(32).toString("hex");
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -38,8 +43,32 @@ let lastFormSubmission = null;
 
 const safeEq = (a, b) => a && b && a.length === b.length && timingSafeEqual(Buffer.from(String(a)), Buffer.from(String(b)));
 
-function json(res, status, data) {
-  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+function verifyAdminPw(email, pw) {
+  const expectedEmail = (process.env.ADMIN_EMAIL || ADMIN_EMAIL).toLowerCase();
+  if (String(email || "").trim().toLowerCase() !== expectedEmail) return false;
+  if (process.env.ADMIN_PASSWORD) return safeEq(String(pw || ""), process.env.ADMIN_PASSWORD);
+  const hash = createHash("sha256").update(`${ADMIN_SALT}:${String(pw || "")}`).digest("hex");
+  return safeEq(hash, ADMIN_PW_HASH);
+}
+
+function getAdminSession(req) {
+  const hdr = req.headers.cookie || "";
+  for (const part of hdr.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx > 0 && part.slice(0, idx).trim() === "wss_admin") {
+      try {
+        const [email, expStr, sig] = Buffer.from(decodeURIComponent(part.slice(idx + 1).trim()), "base64url").toString("utf8").split("|");
+        if (Math.floor(Date.now() / 1000) > Number(expStr)) return null;
+        const expected = createHmac("sha256", SESSION_SECRET).update(`${email}|${expStr}`).digest("hex");
+        if (safeEq(sig, expected)) return { email };
+      } catch {}
+    }
+  }
+  return null;
+}
+
+function json(res, status, data, extraHeaders = {}) {
+  res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", ...extraHeaders });
   res.end(JSON.stringify(data));
 }
 
@@ -68,6 +97,51 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { countryCode, ...active, ready: true, options: PRODUCTS });
   }
 
+  if (url.pathname === "/api/admin-login") {
+    if (req.method === "GET") {
+      const s = getAdminSession(req);
+      return s ? json(res, 200, { authenticated: true, email: s.email }) : json(res, 401, { authenticated: false });
+    }
+    if (req.method === "POST") {
+      let body = {};
+      try { body = JSON.parse((await readRaw(req)) || "{}"); } catch { return json(res, 400, { error: "Invalid JSON" }); }
+      if (!verifyAdminPw(body.email, body.password)) return json(res, 401, { error: "Invalid email or password" });
+      const email = String(body.email).trim().toLowerCase();
+      const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
+      const sig = createHmac("sha256", SESSION_SECRET).update(`${email}|${exp}`).digest("hex");
+      const token = Buffer.from(`${email}|${exp}|${sig}`).toString("base64url");
+      return json(res, 200, { authenticated: true, email }, {
+        "Set-Cookie": `wss_admin=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 86400}`,
+      });
+    }
+  }
+
+  if (url.pathname === "/api/admin-logout" && req.method === "POST") {
+    return json(res, 200, { authenticated: false }, { "Set-Cookie": "wss_admin=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" });
+  }
+
+  if (url.pathname === "/api/admin-orders") {
+    const s = getAdminSession(req);
+    if (!s) return json(res, 401, { error: "Unauthorized" });
+    if (req.method === "GET") {
+      const list = Array.from(orders.values())
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .map(({ orderId, status, currency, amount, buyerEmail, txnRef, createdAt, reviewedAt }) => ({
+          orderId, status, currency, amount, buyerEmail, txnRef, createdAt, reviewedAt,
+        }));
+      return json(res, 200, { orders: list });
+    }
+    if (req.method === "POST") {
+      let body = {};
+      try { body = JSON.parse((await readRaw(req)) || "{}"); } catch { return json(res, 400, { error: "Invalid JSON" }); }
+      const order = orders.get(body.orderId);
+      if (!order || (body.action !== "approve" && body.action !== "reject")) return json(res, 400, { error: "Invalid request" });
+      order.status = body.action === "approve" ? "approved" : "rejected";
+      order.reviewedAt = new Date().toISOString();
+      return json(res, 200, { ok: true, orderId: order.orderId, status: order.status });
+    }
+  }
+
   if (url.pathname === "/api/submit-order" && req.method === "POST") {
     let body = {};
     try { body = JSON.parse((await readRaw(req)) || "{}"); } catch { return json(res, 400, { error: "Invalid JSON" }); }
@@ -88,6 +162,7 @@ const server = http.createServer(async (req, res) => {
       txnRef: ref.toUpperCase(),
       approvalToken: randomBytes(16).toString("hex"),
       downloadToken: randomBytes(16).toString("hex"),
+      createdAt: new Date().toISOString(),
     };
     orders.set(order.orderId, order);
 
