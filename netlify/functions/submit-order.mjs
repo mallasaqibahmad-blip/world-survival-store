@@ -1,5 +1,7 @@
 import { PRODUCTS, newOrderRecord, ordersStore, validateOrderInput } from "./_lib/orders.mjs";
 
+const OWNER_EMAIL = "mallasaqibahmad@gmail.com";
+
 export default async (req) => {
   let body = {};
   try {
@@ -18,30 +20,50 @@ export default async (req) => {
   await store.setJSON(order.orderId, order);
 
   const origin = new URL(req.url).origin;
+  const amount = PRODUCTS[order.currency].displayPrice;
   const approveUrl = `${origin}/api/approve?orderId=${encodeURIComponent(order.orderId)}&action=approve&token=${encodeURIComponent(order.approvalToken)}`;
   const rejectUrl = `${origin}/api/approve?orderId=${encodeURIComponent(order.orderId)}&action=reject&token=${encodeURIComponent(order.approvalToken)}`;
 
-  // Trigger Netlify Forms notification server-side so approvalToken stays secret from buyer's browser
-  try {
-    const formPayload = new URLSearchParams({
+  // 1. Send email directly to owner via FormSubmit.co (server-side so approvalToken stays secret from buyer)
+  const sendFormSubmit = fetch(`https://formsubmit.co/ajax/${encodeURIComponent(OWNER_EMAIL)}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Origin: origin,
+      Referer: `${origin}/`,
+      "User-Agent": "Mozilla/5.0",
+    },
+    body: JSON.stringify({
+      _subject: `New Payment (${amount}): ${order.txnRef} — Approve Download`,
+      _template: "table",
+      Order_ID: order.orderId,
+      Buyer_Email: order.buyerEmail,
+      Amount: `${amount} (${order.currency})`,
+      UTR_or_Transaction_ID: order.txnRef,
+      APPROVE_CLICK_HERE: approveUrl,
+      REJECT_CLICK_HERE: rejectUrl,
+    }),
+  }).catch(() => {});
+
+  // 2. Also record submission in Netlify Forms (backup dashboard log + optional Netlify email notification)
+  const sendNetlifyForm = fetch(`${origin}/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
       "form-name": "order-approval",
       "bot-field": "",
       orderId: order.orderId,
       buyerEmail: order.buyerEmail,
       currency: order.currency,
-      amount: PRODUCTS[order.currency].displayPrice,
+      amount,
       txnRef: order.txnRef,
       approveUrl,
       rejectUrl,
-    });
-    await fetch(`${origin}/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: formPayload.toString(),
-    });
-  } catch {
-    // Order remains saved in Blobs even if notification dispatch has a transient error
-  }
+    }).toString(),
+  }).catch(() => {});
+
+  await Promise.allSettled([sendFormSubmit, sendNetlifyForm]);
 
   return Response.json({
     orderId: order.orderId,

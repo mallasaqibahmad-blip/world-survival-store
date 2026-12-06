@@ -8,10 +8,12 @@ Zero-API-key digital storefront built for **Netlify + Netlify Functions + Netlif
 3. You receive an **email notification** containing the buyer's email, amount, UTR/Transaction ID, and 1-click **Approve** / **Reject** links.
 4. Once you check your bank/PayPal notification and tap **Approve**, the buyer's page automatically unlocks the `.ZIP` download.
 
-## 1-Minute Netlify Setup (Zero API Keys)
+## 1-Minute Setup (Zero API Keys)
 1. Deploy `mallasaqibahmad-blip/world-survival-store` on **Netlify**.
-2. In your Netlify site dashboard, go to **Forms → Enable form detection**, then **redeploy once** so Netlify detects the `order-approval` form.
-3. Under **Forms → Form notifications → Add notification → Email notification**, enter **your email address** for the `order-approval` form.
+2. Once live, submit one test order on your own site with a dummy email + `123456789012`:
+   - Check **`mallasaqibahmad@gmail.com`** and click **Activate Form** once in the FormSubmit confirmation email.
+   - *(Optional backup)* In Netlify Dashboard → **Forms → Enable form detection** → **Form notifications → Add email notification** for `mallasaqibahmad@gmail.com`.
+3. From then on, every payment sends an email to `mallasaqibahmad@gmail.com` with 1-click **Approve** / **Reject** links.
 
 ## Local Testing
 ```bash
