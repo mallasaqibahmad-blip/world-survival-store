@@ -1,0 +1,11 @@
+{
+  "name": "world-survival-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Digital storefront selling the World Survival Shorts AI video skill ($1 USD / ₹100 INR) via PayU + Netlify Functions",
+  "scripts": {
+    "dev": "node server.mjs",
+    "test": "node tests/store.test.mjs"
+  }
+}
